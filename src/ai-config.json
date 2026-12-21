@@ -1,0 +1,28 @@
+{
+  "version": "1.0.0",
+  "assistant": {
+    "name": "UPDATEDAI",
+    "locale": "uz",
+    "systemPrompt": ""
+  },
+  "provider": {
+    "name": null,
+    "baseUrl": null,
+    "model": null,
+    "apiKeyStorage": "backend-environment-variable"
+  },
+  "generation": {
+    "temperature": 0.7,
+    "maxTokens": 2048,
+    "stream": true
+  },
+  "ui": {
+    "welcomeTitle": "Bugun nimani o‘rganamiz?",
+    "welcomeSubtitle": "Savolingizni yozing yoki quyidagi takliflardan birini tanlang.",
+    "suggestions": [
+      "React nima va u qanday ishlaydi?",
+      "Yangi loyiha uchun g‘oya topishga yordam ber",
+      "Murakkab mavzuni sodda qilib tushuntir"
+    ]
+  }
+}
