@@ -1016,6 +1016,8 @@ button {
 
 .settings-modal {
   width: min(100%, 470px);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
   padding: 23px;
   color: var(--foreground);
   background: var(--background);
@@ -1059,6 +1061,102 @@ button {
 
 .settings-description {
   margin: 13px 0 18px;
+}
+
+.learned-rules {
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.learned-rules h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.learned-rules > p {
+  margin: 6px 0 12px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.learned-rule-form {
+  display: grid;
+  gap: 10px;
+}
+
+.learned-rule-form label {
+  display: grid;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.learned-rule-form input,
+.learned-rule-form textarea {
+  width: 100%;
+  padding: 9px 10px;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.learned-rule-form textarea {
+  resize: vertical;
+}
+
+.learned-rule-submit {
+  justify-self: start;
+}
+
+.learned-rules__list {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 13px 0 0;
+  list-style: none;
+}
+
+.learned-rules__item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px;
+  background: var(--sidebar);
+  border-radius: 8px;
+  font-size: 10px;
+}
+
+.learned-rules__item strong,
+.learned-rules__item span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.learned-rules__item span {
+  margin-top: 3px;
+  color: var(--muted);
+}
+
+.learned-rules__remove {
+  flex: 0 0 auto;
+  padding: 3px 6px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.learned-rules__remove:hover {
+  color: #b42318;
+  background: var(--hover);
 }
 
 .settings-actions {

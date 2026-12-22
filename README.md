@@ -1,6 +1,6 @@
 # UPDATEDAI
 
-uzbek tilidagi AI chat frontend prototipi. Suhbatlar brauzerning `localStorage` xotirasida saqlanadi.
+uzbek tilidagi AI chat frontend prototipi. Suhbatlar va o‘rgatilgan aniq buyruq-javob qoidalari brauzerning `localStorage` xotirasida saqlanadi. Qoidalarni sozlamalardan qo‘shish mumkin; AI modeli bo‘lmagani sababli qoidalar faqat aynan mos kelgan buyruqlarda ishlaydi.
 
 ## Ishga tushirish
 

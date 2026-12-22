@@ -13,6 +13,12 @@ import {
 } from './libraries/chatStorage.js';
 import { solveMathPrompt } from './libraries/math.js';
 import { fetchUsdToUzsRate, solveCurrencyPrompt } from './libraries/exchangeRate.js';
+import {
+  matchLearnedRule,
+  normalizeLearnedText,
+  readLearnedRules,
+  saveLearnedRules,
+} from './libraries/learnedRules.js';
 
 function makeChat() {
   return {
@@ -57,7 +63,10 @@ export default function App() {
   const [darkMode, setDarkMode] = useState(false);
   const [chatState, setChatState] = useState(makeInitialState);
   const chatStateRef = useRef(chatState);
+  const [learnedRules, setLearnedRules] = useState(() => readLearnedRules(getStorage()));
   const [draft, setDraft] = useState('');
+  const [learningTrigger, setLearningTrigger] = useState('');
+  const [learningResponse, setLearningResponse] = useState('');
   const [pendingAttachments, setPendingAttachments] = useState([]);
   const [notice, setNotice] = useState('');
   const [noticeKind, setNoticeKind] = useState('info');
@@ -77,11 +86,12 @@ export default function App() {
   const chats = chatState.chats;
   const activeChat = chats.find((chat) => chat.id === chatState.activeChatId);
   const orderedChats = [...chats].sort((first, second) => Number(Boolean(second.pinned)) - Number(Boolean(first.pinned)));
+  const exchangeRateNeedsConfiguration = exchangeRate.error.includes('API manzili sozlanmagan');
   const exchangeRateLabel = exchangeRate.rate
     ? `$1 ≈ ${new Intl.NumberFormat('uz-UZ', { maximumFractionDigits: 2 }).format(exchangeRate.rate)} UZS`
     : exchangeRate.loading
       ? 'USD → UZS: yuklanmoqda'
-      : exchangeRate.error.includes('API manzili sozlanmagan') ? 'API manzili kerak' : 'Kurs olinmadi';
+      : exchangeRateNeedsConfiguration ? '' : 'Kurs olinmadi';
 
   const showNotice = (message, kind = 'info') => {
     setNotice(message);
@@ -105,6 +115,57 @@ export default function App() {
     setChatState(next);
     setNotice('');
     return true;
+  };
+
+  const commitLearnedRules = (nextRules, successMessage) => {
+    try {
+      saveLearnedRules(nextRules, getStorage());
+    } catch (error) {
+      showNotice('O‘rgatilgan qoidalarni brauzerda saqlab bo‘lmadi.', 'error');
+      console.error('[ai] Could not save learned rules:', error);
+      return false;
+    }
+
+    setLearnedRules(nextRules);
+    showNotice(successMessage);
+    return true;
+  };
+
+  const teachRule = (event) => {
+    event.preventDefault();
+    const trigger = learningTrigger.trim();
+    const response = learningResponse.trim();
+    if (!trigger || !response) {
+      showNotice('Buyruq va unga mos javobni kiriting.', 'error');
+      return;
+    }
+
+    const normalizedTrigger = normalizeLearnedText(trigger);
+    const existingRule = learnedRules.find(
+      (rule) => normalizeLearnedText(rule.trigger) === normalizedTrigger,
+    );
+    const nextRule = existingRule
+      ? { ...existingRule, trigger, response }
+      : {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        trigger,
+        response,
+      };
+    const nextRules = existingRule
+      ? learnedRules.map((rule) => (rule.id === existingRule.id ? nextRule : rule))
+      : [nextRule, ...learnedRules];
+
+    if (commitLearnedRules(nextRules, 'Yangi qoida eslab qolindi.')) {
+      setLearningTrigger('');
+      setLearningResponse('');
+    }
+  };
+
+  const forgetRule = (ruleId) => {
+    commitLearnedRules(
+      learnedRules.filter((rule) => rule.id !== ruleId),
+      'Qoida o‘chirildi.',
+    );
   };
 
   const startChat = () => {
@@ -287,7 +348,8 @@ export default function App() {
     const assistantMessage = {
       id: `${Date.now()}-assistant`,
       role: 'assistant',
-      content: solveCurrencyPrompt(content, exchangeRate.rate)
+      content: matchLearnedRule(content, learnedRules)
+        || solveCurrencyPrompt(content, exchangeRate.rate)
         || solveMathPrompt(content)
         || 'Hozircha matematik misollarni hisoblay olaman. Boshqa AI javoblarini keyin birga ulaymiz.',
     };
@@ -676,7 +738,10 @@ export default function App() {
             </div>
           </div>
           <div className="topbar-actions">
-            <div className={`exchange-rate${exchangeRate.error ? ' has-error' : ''}`} title={exchangeRate.error || 'ExchangeRate-API, USD dan UZS ga'}>
+            <div
+              className={`exchange-rate${exchangeRate.error && !exchangeRateNeedsConfiguration ? ' has-error' : ''}`}
+              title={exchangeRateNeedsConfiguration ? 'ExchangeRate-API, USD dan UZS ga' : exchangeRate.error || 'ExchangeRate-API, USD dan UZS ga'}
+            >
               {exchangeRateLabel}
             </div>
             <button
@@ -684,7 +749,7 @@ export default function App() {
               type="button"
               onClick={() => setRateRefresh((current) => current + 1)}
               aria-label="Dollar kursini yangilash"
-              title={exchangeRate.error || 'Dollar kursini yangilash'}
+              title={exchangeRateNeedsConfiguration ? 'Dollar kursini yangilash' : exchangeRate.error || 'Dollar kursini yangilash'}
             >
               ↻
             </button>
@@ -859,7 +924,7 @@ export default function App() {
             </p>
           )}
           <p className="disclaimer">
-            Enter — yuborish · Shift + Enter — yangi qator · Hozircha matematik misollarni hisoblay oladi
+            Enter — yuborish · Shift + Enter — yangi qator · O‘rgatilgan buyruqlar, matematika va dollar kursiga javob beradi
           </p>
         </div>
       </main>
@@ -896,6 +961,58 @@ export default function App() {
               Barcha suhbatlar shu brauzerda saqlanadi. Zaxira faylga biriktirilgan fayllar ham qo‘shiladi.
               Import qilinganda mavjud yozishmalar o‘chirilmaydi.
             </p>
+
+            <section className="learned-rules" aria-labelledby="learned-rules-title">
+              <h3 id="learned-rules-title">Qoidalarni o‘rgatish</h3>
+              <p>
+                Buyruq va javobni kiriting. Qoida shu buyruq keyinroq aynan yozilganda ishlaydi;
+                qoidalar ushbu brauzerda saqlanadi.
+              </p>
+              <form className="learned-rule-form" onSubmit={teachRule}>
+                <label>
+                  Buyruq yoki savol
+                  <input
+                    required
+                    value={learningTrigger}
+                    onChange={(event) => setLearningTrigger(event.target.value)}
+                    placeholder="Masalan: Ish vaqtimni ayt"
+                  />
+                </label>
+                <label>
+                  Javob
+                  <textarea
+                    required
+                    rows={2}
+                    value={learningResponse}
+                    onChange={(event) => setLearningResponse(event.target.value)}
+                    placeholder="Masalan: Ish vaqti 9:00 dan 18:00 gacha"
+                  />
+                </label>
+                <button className="settings-done learned-rule-submit" type="submit">
+                  O‘rgatish
+                </button>
+              </form>
+              {learnedRules.length > 0 && (
+                <ul className="learned-rules__list">
+                  {learnedRules.map((rule) => (
+                    <li className="learned-rules__item" key={rule.id}>
+                      <div>
+                        <strong>{rule.trigger}</strong>
+                        <span>{rule.response}</span>
+                      </div>
+                      <button
+                        className="learned-rules__remove"
+                        type="button"
+                        onClick={() => forgetRule(rule.id)}
+                        aria-label={`${rule.trigger} qoidasini o‘chirish`}
+                      >
+                        O‘chirish
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
             <div className="settings-actions">
               <button className="settings-action" type="button" onClick={exportChats}>
